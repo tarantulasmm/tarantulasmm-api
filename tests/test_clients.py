@@ -45,8 +45,10 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         p = dict(urllib.parse.parse_qsl(self.rfile.read(n).decode()))
         received.append(p)
-        out = json.dumps(respond(p)).encode()
-        self.send_response(200)
+        result = respond(p)
+        out = json.dumps(result).encode()
+        # The live API answers a wrong key with HTTP 401 and a JSON error body.
+        self.send_response(401 if result == {"error": "Invalid API key"} else 200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(out)
@@ -89,7 +91,7 @@ def main():
                 "if($a->balance()['currency']!=='USD')exit(1);"
                 "if($a->addOrder(1,'https://example.com/p',100,['runs'=>5])['order']!==23501)exit(1);"
                 "if($a->multiStatus([1,2])['1']['status']!=='Completed')exit(1);"
-                "try{(new TarantulaSMM('wrong','%s'))->balance();exit(1);}catch(TarantulaSMMException $e){}"
+                "try{(new TarantulaSMM('wrong','%s'))->balance();exit(1);}catch(TarantulaSMMException $e){if($e->getMessage()!=='Invalid API key')exit(1);}"
                 "echo 'php: ok';" % (ROOT, url, url)],
         "node": ["node", "-e",
                  "const {TarantulaSMM,TarantulaSMMError}=require('%s/node/tarantulasmm');"
@@ -98,7 +100,7 @@ def main():
                  "if((await a.addOrder(1,'https://example.com/p',100,{runs:5})).order!==23501)process.exit(1);"
                  "if((await a.multiStatus([1,2]))['1'].status!=='Completed')process.exit(1);"
                  "try{await new TarantulaSMM('wrong',{apiUrl:'%s'}).balance();process.exit(1);}"
-                 "catch(e){if(!(e instanceof TarantulaSMMError))process.exit(1);}"
+                 "catch(e){if(!(e instanceof TarantulaSMMError)||e.message!=='Invalid API key')process.exit(1);}"
                  "console.log('node: ok');})();" % (ROOT, url, url)],
     }
     for name, cmd in checks.items():
