@@ -5,6 +5,7 @@ Docs: https://tarantulasmm.com/api
 """
 
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -37,8 +38,12 @@ class TarantulaSMM:
             data=body,
             headers={"User-Agent": "tarantulasmm-api-python/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            raw = resp.read().decode("utf-8")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                raw = resp.read().decode("utf-8")
+        except urllib.error.HTTPError as err:
+            # Errors such as a wrong key come with an HTTP error status and a JSON body.
+            raw = err.read().decode("utf-8", "replace")
         try:
             result = json.loads(raw)
         except ValueError:
